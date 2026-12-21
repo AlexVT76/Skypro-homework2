@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from typing import Any
 
@@ -17,17 +16,24 @@ def _get_period(df: pd.DataFrame, end: datetime, months: int = 3) -> pd.DataFram
     return spending
 
 
-def spending_by_category(operations: pd.DataFrame, category: str, date_str: str) -> dict[str, Any]:
-    """Сумма трат по категории за последние 3 месяца от входящей даты."""
-    end = datetime.strptime(date_str, DATE_FORMAT)
+def _parse_date(date_str: str | None) -> datetime:
+    """Парсит дату; без аргумента возвращает текущий момент."""
+    if date_str is None:
+        return datetime.now()
+    return datetime.strptime(date_str, DATE_FORMAT)
+
+
+def spending_by_category(operations: pd.DataFrame, category: str, date_str: str | None = None) -> dict[str, Any]:
+    """Сумма трат по категории за последние 3 месяца. Дата по умолчанию — текущая."""
+    end = _parse_date(date_str)
     spending = _get_period(operations, end)
     total = spending.loc[spending["Категория"] == category, "Сумма платежа"].abs().sum()
     return {"category": category, "total_amount": round(float(total), 2)}
 
 
-def spending_by_weekday(operations: pd.DataFrame, date_str: str) -> dict[str, Any]:
+def spending_by_weekday(operations: pd.DataFrame, date_str: str | None = None) -> dict[str, Any]:
     """Средняя сумма трат для каждого дня недели за последние 3 месяца."""
-    end = datetime.strptime(date_str, DATE_FORMAT)
+    end = _parse_date(date_str)
     spending = _get_period(operations, end)
     if spending.empty:
         return {}
@@ -36,9 +42,9 @@ def spending_by_weekday(operations: pd.DataFrame, date_str: str) -> dict[str, An
     return {WEEKDAY_NAMES[day]: round(float(amount) / weeks, 2) for day, amount in totals.items()}
 
 
-def spending_workday_weekend(operations: pd.DataFrame, date_str: str) -> dict[str, Any]:
+def spending_workday_weekend(operations: pd.DataFrame, date_str: str | None = None) -> dict[str, Any]:
     """Средняя сумма трат в рабочий день и в выходной за последние 3 месяца."""
-    end = datetime.strptime(date_str, DATE_FORMAT)
+    end = _parse_date(date_str)
     spending = _get_period(operations, end)
     if spending.empty:
         return {}

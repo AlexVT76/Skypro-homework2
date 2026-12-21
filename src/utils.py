@@ -1,14 +1,14 @@
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Dict, List
 
 import pandas as pd
 import requests
 from dotenv import load_dotenv
 
 load_dotenv()
-
+DATE_FORMAT_OUTPUT = "%d.%m.%Y"
 BASE_DIR = Path(__file__).resolve().parent.parent
 USER_SETTINGS_PATH = str(BASE_DIR / "user_settings.json")
 CURRENCY_API_URL = "https://open.er-api.com/v6/latest/USD"
@@ -82,23 +82,26 @@ def get_card_stats(df: pd.DataFrame) -> list[dict[str, Any]]:
     return result
 
 
-def get_top_transactions(df: pd.DataFrame, n: int = 5) -> list[dict[str, Any]]:
-    """Возвращает n самых крупных транзакций-расходов, отсортированных по убыванию суммы."""
+def get_top_transactions(operations: pd.DataFrame) -> list[dict[str, Any]]:
+    """Топ-5 транзакций по величине платежа."""
+    df = operations.copy()
+    df = df[pd.to_numeric(df["Сумма платежа"], errors="coerce") < 0]
     if df.empty:
         return []
-    spending = df[df["Сумма платежа"] < 0].copy()
-    top = spending.nsmallest(n, "Сумма платежа")
-    result = []
-    for _, row in top.iterrows():
-        result.append(
-            {
-                "date": pd.to_datetime(row["Дата операции"]).strftime("%d.%m.%Y"),
-                "amount": abs(round(float(row["Сумма платежа"]), 2)),
-                "category": row["Категория"],
-                "description": row["Описание"],
-            }
-        )
-    return result
+
+    df["Сумма платежа"] = df["Сумма платежа"].abs()
+    df["Дата операции"] = pd.to_datetime(df["Дата операции"], format="%d.%m.%Y %H:%M:%S")
+
+    top = df.nlargest(5, "Сумма платежа")
+    return [
+        {
+            "date": row["Дата операции"].strftime("%d.%m.%Y"),
+            "amount": round(float(row["Сумма платежа"]), 2),
+            "category": row["Категория"],
+            "description": row["Описание"],
+        }
+        for _, row in top.iterrows()
+    ]
 
 
 def get_category_groups(df: pd.DataFrame, top_n: int = 7) -> list[dict[str, Any]]:

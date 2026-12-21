@@ -1,11 +1,9 @@
-
 import json
 import math
 import re
 from typing import Any, Dict, List
 
 import pandas as pd
-
 
 PHONE_PATTERN = r"(?:\+7|8)[\s\-()]*\d{3}[\s\-()]*\d{2,3}[\s\-]*\d{2}[\s\-]*\d{2}"
 
@@ -41,8 +39,7 @@ def investment_bank(month: str, transactions: List[Dict[str, Any]], limit: int) 
         )
     )
     total = sum(
-        math.ceil(abs(t["Сумма операции"]) / limit) * limit - abs(t["Сумма операции"])
-        for t in expenses_in_month
+        math.ceil(abs(t["Сумма операции"]) / limit) * limit - abs(t["Сумма операции"]) for t in expenses_in_month
     )
     return round(float(total), 2)
 
