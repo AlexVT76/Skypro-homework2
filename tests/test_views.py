@@ -39,6 +39,7 @@ def sample_df():
 
 @pytest.fixture
 def mock_settings(monkeypatch):
+    """Подменяет read_user_settings на возврат фиксированных настроек."""
 
     def fake_read(*args, **kwargs):
         return {"user_currencies": ["USD", "EUR"], "user_stocks": ["AAPL", "MSFT"]}
@@ -46,25 +47,7 @@ def mock_settings(monkeypatch):
     monkeypatch.setattr(utils, "read_user_settings", fake_read)
 
 
-@pytest.fixture
-def mock_api(monkeypatch):
-
-    def fake_rates(codes):
-        return [{"currency": c, "rate": 90.0} for c in codes]
-
-    def fake_stocks(symbols):
-        return [{"stock": s, "price": 150.0} for s in symbols]
-
-    monkeypatch.setattr(utils, "get_currency_rates", fake_rates)
-    monkeypatch.setattr(utils, "get_stock_prices", fake_stocks)
-
-    if hasattr(views, "get_currency_rates"):
-        monkeypatch.setattr(views, "get_currency_rates", fake_rates)
-    if hasattr(views, "get_stock_prices"):
-        monkeypatch.setattr(views, "get_stock_prices", fake_stocks)
-
-
-def test_main_page_structure(sample_df, mock_settings, mock_api):
+def test_main_page_structure(sample_df, mock_settings):
     dt_str = "2020-05-20 12:30:00"
     result_json = views.main_page(dt_str, sample_df)
     result = json.loads(result_json)
@@ -90,7 +73,7 @@ def test_main_page_structure(sample_df, mock_settings, mock_api):
     assert len(result["stock_prices"]) > 0
 
 
-def test_main_page_empty_transactions(mock_settings, mock_api):
+def test_main_page_empty_transactions(mock_settings):
     empty_df = pd.DataFrame(columns=["Дата операции", "Номер карты", "Сумма платежа", "Категория", "Описание"])
     result_json = views.main_page("2020-05-20 12:30:00", empty_df)
     result = json.loads(result_json)
@@ -123,7 +106,7 @@ def test_main_page_no_settings(monkeypatch):
     assert result["stock_prices"] == []
 
 
-def test_events_page_structure(sample_df, mock_settings, mock_api):
+def test_events_page_structure(sample_df, mock_settings):
     dt_str = "2020-05-20 12:30:00"
     result_json = views.events_page(dt_str, sample_df)
     result = json.loads(result_json)
@@ -150,7 +133,7 @@ def test_events_page_structure(sample_df, mock_settings, mock_api):
     assert result["transfers_and_cash"] == utils.get_category_groups(transfers_cash, top_n=999)
 
 
-def test_events_page_cash_categories_separated(sample_df, mock_settings, mock_api):
+def test_events_page_cash_categories_separated(sample_df, mock_settings):
     """Убеждаемся, что «Наличные» не попадают в expenses, а уходят в transfers_and_cash."""
     dt_str = "2020-05-20 12:30:00"
     result_json = views.events_page(dt_str, sample_df)
@@ -164,7 +147,7 @@ def test_events_page_cash_categories_separated(sample_df, mock_settings, mock_ap
     assert "Наличные" in cash_cats
 
 
-def test_events_page_income_only(mock_settings, mock_api):
+def test_events_page_income_only(mock_settings):
     """Тестируем случай, когда есть только доходы — расходы и переводы должны быть пустыми."""
     df = pd.DataFrame(
         {
@@ -198,7 +181,7 @@ def test_events_page_invalid_datetime_format():
         views.events_page("некорректная дата", sample_df)
 
 
-def test_views_return_valid_json_string(sample_df, mock_settings, mock_api):
+def test_views_return_valid_json_string(sample_df, mock_settings):
     """Обе функции возвращают валидный JSON (не выбрасывают ошибок при loads)."""
     main_json = views.main_page("2020-05-20 12:30:00", sample_df)
     events_json = views.events_page("2020-05-20 12:30:00", sample_df)

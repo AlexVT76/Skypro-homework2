@@ -35,7 +35,6 @@ def test_cashback_categories(df):
     result = json.loads(services.get_cashback_categories(df, 2020, 5))
     assert result == {"Супермаркеты": 50, "Переводы": 3}  # июнь не попал в выборку
 
-
 def test_investment_bank_limit_50(transactions):
     # 1712 -> 1750 (+38), 75.5 -> 100 (+24.5); июньская трата не учитывается
     assert services.investment_bank("2021-05", transactions, 50) == 62.5

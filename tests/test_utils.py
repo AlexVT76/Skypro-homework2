@@ -1,5 +1,4 @@
 """Тесты вспомогательных функций: приветствие, фильтрация, агрегаты, настройки, API."""
-
 import json
 from datetime import datetime
 
@@ -9,8 +8,8 @@ import requests
 
 from src import utils
 
-# ---------- Фикстура: согласованные данные за май и июнь 2020 ----------
 
+# ---------- Фикстура: согласованные данные за май и июнь 2020 ----------
 
 @pytest.fixture
 def sample_df():
@@ -31,7 +30,6 @@ def sample_df():
 
 
 # ---------- Приветствие: границы интервалов ----------
-
 
 @pytest.mark.parametrize(
     "hour, expected",
@@ -64,7 +62,6 @@ def test_get_greeting_boundaries():
 
 # ---------- Фильтрация: начало месяца — входящая дата включительно ----------
 
-
 def test_filter_operations_by_date(sample_df):
     # Конец дня 20 мая: все три майские транзакции, июньская исключена
     filtered = utils.filter_operations_by_date(sample_df, datetime(2020, 5, 20, 23, 59, 59))
@@ -96,7 +93,6 @@ def test_filter_does_not_mutate_original(sample_df):
 
 # ---------- Карты: расходы и кешбэк ----------
 
-
 def test_get_card_stats(sample_df):
     filtered = utils.filter_operations_by_date(sample_df, datetime(2020, 5, 20, 23, 59, 59))
     stats = utils.get_card_stats(filtered)
@@ -120,7 +116,6 @@ def test_get_card_stats_empty():
 
 
 # ---------- Топ-5 транзакций ----------
-
 
 def test_get_top_transactions_sorted_descending(sample_df):
     filtered = utils.filter_operations_by_date(sample_df, datetime(2020, 5, 20, 23, 59, 59))
@@ -159,7 +154,6 @@ def test_get_top_transactions_empty():
 
 # ---------- Категории: топ-N + «Остальное» ----------
 
-
 def test_get_category_groups_top_n(sample_df):
     filtered = utils.filter_operations_by_date(sample_df, datetime(2020, 5, 20, 23, 59, 59))
     groups = utils.get_category_groups(filtered, top_n=2)
@@ -189,21 +183,18 @@ def test_get_category_groups_empty():
 
 # ---------- Настройки пользователя ----------
 
+def test_read_user_settings_valid(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"user_currencies": ["USD"], "user_stocks": ["AAPL"]}), encoding="utf-8")
+    assert utils.read_user_settings(str(path)) == {"user_currencies": ["USD"], "user_stocks": ["AAPL"]}
 
-def test_read_user_settings_exists(tmp_path):
-    p = tmp_path / "settings.json"
-    p.write_text('{"user_currencies": ["RUB"], "user_stocks": ["AAPL"]}', encoding="utf-8")
-    assert utils.read_user_settings(str(p)) == {"user_currencies": ["RUB"], "user_stocks": ["AAPL"]}
 
-
-def test_read_user_settings_missing(tmp_path):
-    result = utils.read_user_settings(str(tmp_path / "nope.json"))
-    assert result["user_currencies"] == ["USD", "EUR", "CNY"]
-    assert result["user_stocks"] == ["AAPL", "MSFT", "TSLA", "AMZN", "GOOGL"]
+def test_read_user_settings_missing_file():
+    result = utils.read_user_settings("nonexistent.json")
+    assert result == {"user_currencies": [], "user_stocks": []}
 
 
 # ---------- Курс валют (API заглушается через monkeypatch) ----------
-
 
 def test_get_currency_rates_ok(monkeypatch):
     class FakeResponse:
@@ -254,7 +245,6 @@ def test_get_currency_rates_unknown_currency(monkeypatch):
 
 
 # ---------- Цены акций (API заглушается) ----------
-
 
 @pytest.fixture
 def fake_stock_api(monkeypatch):
