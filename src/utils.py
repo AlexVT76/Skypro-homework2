@@ -1,30 +1,42 @@
-
 import json
 from datetime import datetime
-from typing import Any
 from pathlib import Path
+from typing import Any, Dict, List
 
 import pandas as pd
 import requests
 from dotenv import load_dotenv
 
 load_dotenv()
-
-USER_SETTINGS_PATH = "user_settings.json"
+DATE_FORMAT_OUTPUT = "%d.%m.%Y"
+BASE_DIR = Path(__file__).resolve().parent.parent
+USER_SETTINGS_PATH = str(BASE_DIR / "user_settings.json")
 CURRENCY_API_URL = "https://open.er-api.com/v6/latest/USD"
 STOCKS_API_URL = "https://query1.finance.yahoo.com/v8/finance/chart"
 
 CASH_CATEGORIES = ["Наличные", "Переводы"]
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_SETTINGS: dict[str, Any] = {
+    "user_currencies": ["USD", "EUR", "CNY"],
+    "user_stocks": ["AAPL", "MSFT", "TSLA", "AMZN", "GOOGL"],
+}
+
 
 def read_user_settings(path: str = USER_SETTINGS_PATH) -> dict[str, Any]:
-    """Читает пользовательские настройки (валюты и акции)."""
+    """Читает пользовательские настройки (валюты и акции).
+
+    При отсутствии или повреждении файла возвращает значения по умолчанию.
+    """
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            data: dict[str, Any] = json.load(f)
+        if "user_currencies" not in data:
+            data["user_currencies"] = DEFAULT_SETTINGS["user_currencies"]
+        if "user_stocks" not in data:
+            data["user_stocks"] = DEFAULT_SETTINGS["user_stocks"]
+        return data
     except (FileNotFoundError, json.JSONDecodeError):
-        return {"user_currencies": [], "user_stocks": []}
+        return DEFAULT_SETTINGS.copy()
 
 
 def read_operations(path: str | None = None) -> pd.DataFrame:
@@ -66,31 +78,30 @@ def get_card_stats(df: pd.DataFrame) -> list[dict[str, Any]]:
     result = []
     for card, group in spending.groupby("last_digits"):
         total = round(abs(group["Сумма платежа"].sum()), 2)
-        result.append(
-            {"last_digits": card, "total_spent": total, "cashback": round(total / 100, 2)}
-        )
+        result.append({"last_digits": card, "total_spent": total, "cashback": round(total / 100, 2)})
     return result
 
 
-
-def get_top_transactions(df: pd.DataFrame, n: int = 5) -> list[dict[str, Any]]:
-    """Возвращает n самых крупных транзакций-расходов, отсортированных по убыванию суммы."""
+def get_top_transactions(operations: pd.DataFrame) -> list[dict[str, Any]]:
+    """Топ-5 транзакций по величине платежа."""
+    df = operations.copy()
+    df = df[pd.to_numeric(df["Сумма платежа"], errors="coerce") < 0]
     if df.empty:
         return []
-    spending = df[df["Сумма платежа"] < 0].copy()
-    top = spending.nsmallest(n, "Сумма платежа")
-    result = []
-    for _, row in top.iterrows():
-        result.append(
-            {
-                "date": pd.to_datetime(row["Дата операции"]).strftime("%d.%m.%Y"),
-                "amount": abs(round(float(row["Сумма платежа"]), 2)),
-                "category": row["Категория"],
-                "description": row["Описание"],
-            }
-        )
-    return result
 
+    df["Сумма платежа"] = df["Сумма платежа"].abs()
+    df["Дата операции"] = pd.to_datetime(df["Дата операции"], format="%d.%m.%Y %H:%M:%S")
+
+    top = df.nlargest(5, "Сумма платежа")
+    return [
+        {
+            "date": row["Дата операции"].strftime("%d.%m.%Y"),
+            "amount": round(float(row["Сумма платежа"]), 2),
+            "category": row["Категория"],
+            "description": row["Описание"],
+        }
+        for _, row in top.iterrows()
+    ]
 
 
 def get_category_groups(df: pd.DataFrame, top_n: int = 7) -> list[dict[str, Any]]:
@@ -127,7 +138,7 @@ def get_currency_rates(currencies: list[str]) -> list[dict[str, Any]]:
 
 
 def get_stock_prices(stocks: list[str]) -> list[dict[str, Any]]:
-    """Получает цены акций через Yahoo Finance. """
+    """Получает цены акций через Yahoo Finance."""
     headers = {"User-Agent": "Mozilla/5.0"}
     result = []
     for symbol in stocks:
