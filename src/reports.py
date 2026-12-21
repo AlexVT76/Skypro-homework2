@@ -48,7 +48,7 @@ def spending_workday_weekend(operations: pd.DataFrame, date_str: str | None = No
     spending = _get_period(operations, end)
     if spending.empty:
         return {}
-    weekday = spending["Дата операции"].dt.dayofweek
+    weekday = spending["Дата операции"].dt.day_of_week
     work_total = spending.loc[weekday < 5, "Сумма платежа"].abs().sum()
     weekend_total = spending.loc[weekday >= 5, "Сумма платежа"].abs().sum()
     work_days = spending.loc[weekday < 5, "Дата операции"].dt.to_period("D").nunique()
