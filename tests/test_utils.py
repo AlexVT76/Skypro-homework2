@@ -183,16 +183,15 @@ def test_get_category_groups_empty():
 
 # ---------- Настройки пользователя ----------
 
-def test_read_user_settings_valid(tmp_path):
-    path = tmp_path / "settings.json"
-    path.write_text(json.dumps({"user_currencies": ["USD"], "user_stocks": ["AAPL"]}), encoding="utf-8")
-    assert utils.read_user_settings(str(path)) == {"user_currencies": ["USD"], "user_stocks": ["AAPL"]}
+def test_read_user_settings_exists(tmp_path):
+    p = tmp_path / "settings.json"
+    p.write_text('{"user_currencies": ["RUB"], "user_stocks": ["AAPL"]}', encoding="utf-8")
+    assert utils.read_user_settings(str(p)) == {"user_currencies": ["RUB"], "user_stocks": ["AAPL"]}
 
-
-def test_read_user_settings_missing_file():
-    result = utils.read_user_settings("nonexistent.json")
-    assert result == {"user_currencies": [], "user_stocks": []}
-
+def test_read_user_settings_missing(tmp_path):
+    result = utils.read_user_settings(str(tmp_path / "nope.json"))
+    assert result["user_currencies"] == ["USD", "EUR", "CNY"]
+    assert result["user_stocks"] == ["AAPL", "MSFT", "TSLA", "AMZN", "GOOGL"]
 
 # ---------- Курс валют (API заглушается через monkeypatch) ----------
 
